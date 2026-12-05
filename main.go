@@ -19,13 +19,14 @@ import (
 const help = `privacyctl — 在本机扫描并遮盖 PDF、PNG、JPEG 中的敏感信息
 
   privacyctl scan [--dpi 200] <文件>
-  privacyctl redact -o <新文件.pdf|.png|.txt> [--mask 页:x,y,w,h] [--manual-only] <文件>
+  privacyctl redact [--dpi 200] [--mask 页:x,y,w,h] [--manual-only] <原文件> <输出文件.pdf|.png|.txt>
 
 scan 为每一页输出一行 JSON，只含页码、识别行数、命中类别和坐标。
 --mask 可重复，页码从 1 开始，坐标从页面左上角起，按页面宽高归一化为 0 到 1。
 自动模式遮盖身份证号、统一社会信用代码、姓名、手机号、银行卡号等敏感字段值，保留字段名称及周围文字。
 --manual-only 仅应用手动框。
-PNG 用于单页，TXT 用于将脱敏后的 OCR 正文交给大模型。输出路径必须是新文件。
+PNG 用于单页，TXT 用于将脱敏后的 OCR 正文交给大模型。输出文件已存在时会覆盖（不能与原文件相同）。
+也兼容 -o <输出文件> <原文件> 写法。
 `
 
 type selection struct {
@@ -85,7 +86,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	var output string
 	var manual bool
 	if command == "redact" {
-		fs.StringVar(&output, "o", "", "新文件的输出路径")
+		fs.StringVar(&output, "o", "", "输出文件路径（可选，默认使用第二个位置参数）")
 		fs.Var(&masks, "mask", "额外遮盖的矩形")
 		fs.BoolVar(&manual, "manual-only", false, "仅应用手动框")
 	}
@@ -95,10 +96,26 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		return err
 	}
-	if fs.NArg() != 1 || *dpi < 72 || *dpi > 400 {
-		return errors.New("需要一个输入文件，--dpi 范围为 72–400；请把选项放在文件名前")
+	if *dpi < 72 || *dpi > 400 {
+		return errors.New("--dpi 范围为 72–400")
 	}
-	input := fs.Arg(0)
+	var input string
+	if command == "scan" {
+		if fs.NArg() != 1 {
+			return errors.New("需要一个输入文件；请把选项放在文件名前")
+		}
+		input = fs.Arg(0)
+	} else {
+		switch {
+		case output != "" && fs.NArg() == 1:
+			input = fs.Arg(0)
+		case output == "" && fs.NArg() == 2:
+			input = fs.Arg(0)
+			output = fs.Arg(1)
+		default:
+			return errors.New("用法：privacyctl redact [选项] <原文件> <输出文件>（请把选项放在文件名前）")
+		}
+	}
 	switch strings.ToLower(filepath.Ext(input)) {
 	case ".pdf", ".png", ".jpeg", ".jpg":
 	default:
@@ -107,10 +124,19 @@ func run(args []string, stdout, stderr io.Writer) error {
 	format := strings.ToLower(filepath.Ext(output))
 	if command == "redact" {
 		if format != ".pdf" && format != ".png" && format != ".txt" {
-			return errors.New("请用 -o 指定新文件（.pdf、.png 或 .txt）")
+			return errors.New("输出文件须为 .pdf、.png 或 .txt")
 		}
-		if _, err := os.Lstat(output); err == nil {
-			return errors.New("输出路径已存在，请指定新文件")
+		inInfo, err := os.Stat(input)
+		if err != nil {
+			return err
+		}
+		if outInfo, err := os.Stat(output); err == nil {
+			if outInfo.IsDir() {
+				return errors.New("输出路径是目录，请指定文件路径")
+			}
+			if os.SameFile(inInfo, outInfo) {
+				return errors.New("输出文件不能与原文件相同")
+			}
 		} else if !os.IsNotExist(err) {
 			return err
 		}
@@ -213,12 +239,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err := dst.Close(); err != nil {
 		return err
 	}
-	// Link publishes the completed file without replacing an original or a concurrent export.
-	if err := os.Link(dst.Name(), output); err != nil {
-		if os.IsExist(err) {
-			return errors.New("输出路径已存在，请指定新文件")
-		}
-		return fmt.Errorf("无法发布新文件（输出目录需支持硬链接）：%w", err)
+	// Rename atomically publishes the completed file, allowing overwrite of an existing output.
+	if err := os.Rename(dst.Name(), output); err != nil {
+		return fmt.Errorf("无法写入输出文件：%w", err)
 	}
 	fmt.Fprintf(stderr, "已生成 %d 页脱敏副本，请复核后交给模型。\n", doc.Count())
 	return nil

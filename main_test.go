@@ -68,15 +68,64 @@ func TestExplicitManualTextMask(t *testing.T) {
 	}
 }
 
-func TestExportDoesNotOverwriteExistingPath(t *testing.T) {
-	target := filepath.Join(t.TempDir(), "original.png")
-	if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+func TestExportProtectsOriginalAndAllowsOverwritingOutput(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "original.png")
+	src := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for i := range src.Pix {
+		src.Pix[i] = 255
+	}
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, src); err != nil {
 		t.Fatal(err)
 	}
-	err := run([]string{"redact", "-o", target, target}, &bytes.Buffer{}, &bytes.Buffer{})
-	data, readErr := os.ReadFile(target)
-	if err == nil || readErr != nil || string(data) != "original" {
-		t.Fatalf("existing file was not protected, run=%v read=%v", err, readErr)
+	if err := os.WriteFile(input, pngBuf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Refuses to overwrite the input file itself (both positional and -o).
+	for _, args := range [][]string{
+		{"redact", "--manual-only", "--mask", "1:0,0,0.5,0.5", input, input},
+		{"redact", "--manual-only", "--mask", "1:0,0,0.5,0.5", "-o", input, input},
+	} {
+		err := run(args, &bytes.Buffer{}, &bytes.Buffer{})
+		data, readErr := os.ReadFile(input)
+		if err == nil || readErr != nil || !bytes.Equal(data, pngBuf.Bytes()) {
+			t.Fatalf("input file was not protected for %v: err=%v readErr=%v", args, err, readErr)
+		}
+	}
+
+	// Allows positional <input> <output> and overwrites an existing output file.
+	output := filepath.Join(dir, "out.png")
+	if err := os.WriteFile(output, []byte("stale"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"redact", "--manual-only", "--mask", "1:0,0,0.5,0.5", input, output}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("positional overwrite failed: %v", err)
+	}
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) == "stale" {
+		t.Fatal("output file was not overwritten")
+	}
+	decoded, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("overwritten output is not a valid PNG: %v", err)
+	}
+	if r, g, b, _ := decoded.At(2, 2).RGBA(); r|g|b != 0 {
+		t.Fatal("expected masked region to be black")
+	}
+
+	// Also supports legacy -o flag overwriting existing output.
+	if err := run([]string{"redact", "--manual-only", "--mask", "1:0.5,0.5,0.5,0.5", "-o", output, input}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("-o overwrite failed: %v", err)
+	}
+
+	// Rejects mixing -o with two positional arguments.
+	if err := run([]string{"redact", "--manual-only", "--mask", "1:0,0,0.5,0.5", "-o", output, input, output}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
+		t.Fatal("accepted ambiguous -o with two positional arguments")
 	}
 }
 

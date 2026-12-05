@@ -23,7 +23,7 @@ const help = `privacyctl — 在本机扫描并遮盖 PDF、PNG、JPEG 中的敏
 
 scan 为每一页输出一行 JSON，只含页码、识别行数、命中类别和坐标。
 --mask 可重复，页码从 1 开始，坐标从页面左上角起，按页面宽高归一化为 0 到 1。
-自动模式遮盖身份证号、统一社会信用代码、姓名、手机号、银行卡号等敏感字段值，保留字段名称及周围文字。
+自动模式遮盖身份证号、统一社会信用代码、姓名、手机号、银行卡号等敏感字段值及二维码/条形码，保留字段名称及周围文字。
 --manual-only 仅应用手动框。
 PNG 用于单页，TXT 用于将脱敏后的 OCR 正文交给大模型。输出文件已存在时会覆盖（不能与原文件相同）。
 也兼容 -o <输出文件> <原文件> 写法。
@@ -189,6 +189,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 			}
 		}
 		lines, hits := analyzeNumbers(obs)
+		barcodes := detectBarcodes(obs)
 		var extra []region
 		for _, m := range masks {
 			if m.page == i+1 {
@@ -196,7 +197,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 				extra = append(extra, region{[]string{"manual"}, [4]float64{b.X, b.Y, b.W, b.H}})
 			}
 		}
-		if command == "redact" && hits == 0 && len(extra) == 0 {
+		if command == "redact" && hits == 0 && len(barcodes) == 0 && len(extra) == 0 {
 			fmt.Fprintf(stderr, "第 %d 页没有遮盖区域。\n", i+1)
 		}
 		if format == ".txt" {
@@ -207,7 +208,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 			}
 			err = writeText(dst, lines, extra)
 		} else {
-			report, errLocate := locateNumbers(i+1, lines, extra)
+			report, errLocate := locateNumbers(i+1, lines, barcodes, extra)
 			if errLocate != nil {
 				return fmt.Errorf("第 %d 页：%w", i+1, errLocate)
 			}

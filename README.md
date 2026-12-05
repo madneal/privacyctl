@@ -71,6 +71,7 @@ GO111MODULE=on CGO_ENABLED=1 go test ./...
 - `phone`: Mobile and landline numbers
 - `account`: Bank card and account numbers
 - `passport`: Passport numbers
+- `barcode`: QR codes and barcodes (blacked out in `.pdf` / `.png` outputs)
 
 | Input | TXT Output |
 | --- | --- |

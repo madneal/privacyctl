@@ -51,7 +51,18 @@ func analyzeNumbers(obs []native.Observation) ([]numberLine, int) {
 	return lines, total
 }
 
-func locateNumbers(page int, lines []numberLine, manual []region) (pageReport, error) {
+func detectBarcodes(obs []native.Observation) []region {
+	var regions []region
+	for _, o := range obs {
+		if o.Kind == "barcode" && validBox(o.Box) {
+			b := o.Box
+			regions = append(regions, region{[]string{"barcode"}, [4]float64{b.X, b.Y, b.W, b.H}})
+		}
+	}
+	return regions
+}
+
+func locateNumbers(page int, lines []numberLine, barcodes, manual []region) (pageReport, error) {
 	report := pageReport{Page: page, TextLines: len(lines), Regions: []region{}}
 	for i, line := range lines {
 		for _, hit := range line.matches {
@@ -62,6 +73,7 @@ func locateNumbers(page int, lines []numberLine, manual []region) (pageReport, e
 			report.Regions = append(report.Regions, region{[]string{hit.Category}, [4]float64{b.X, b.Y, b.W, b.H}})
 		}
 	}
+	report.Regions = append(report.Regions, barcodes...)
 	report.Regions = append(report.Regions, manual...)
 	return report, nil
 }

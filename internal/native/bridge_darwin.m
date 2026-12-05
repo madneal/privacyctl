@@ -162,8 +162,9 @@ const char *native_detect(const unsigned char *rgba, int width, int height, int 
         text.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
         text.recognitionLanguages = @[@"zh-Hans", @"zh-Hant", @"en-US"];
         text.usesLanguageCorrection = YES;
+        VNDetectBarcodesRequest *barcodes = [[VNDetectBarcodesRequest alloc] init];
         NSError *error = nil;
-        if (![handler performRequests:@[text] error:&error] || error || !text.results)
+        if (![handler performRequests:@[text, barcodes] error:&error] || error || !text.results)
             return "Apple Vision could not analyze the page";
         NSMutableArray *items = [NSMutableArray array];
         NSCharacterSet *whitespace = [NSCharacterSet whitespaceAndNewlineCharacterSet];
@@ -187,6 +188,12 @@ const char *native_detect(const unsigned char *rgba, int width, int height, int 
                 if (box) [glyphs addObject:@{@"Start":@(start), @"End":@(offset), @"Box":box}];
             }];
             [items addObject:@{@"Kind":@"text", @"Text":value, @"Box":lineBox, @"Glyphs":glyphs}];
+        }
+        for (VNBarcodeObservation *code in barcodes.results) {
+            NSDictionary *box = normalizedBox(code.boundingBox);
+            if (box) {
+                [items addObject:@{@"Kind":@"barcode", @"Text":@"", @"Box":box, @"Glyphs":@[]}];
+            }
         }
         NSData *json = [NSJSONSerialization dataWithJSONObject:items options:0 error:&error];
         if (!json) return "cannot serialize Vision observations";

@@ -29,7 +29,7 @@ Use `privacyctl` to strip sensitive personal information locally via macOS Apple
    privacyctl redact input.pdf /tmp/safe-input.pdf
    ```
    - Add `--dpi 300` if the PDF has small or dense text.
-   - Add repeatable `--mask page:x,y,w,h` (1-based page, normalized `0..1` from top-left) to black out extra areas such as QR codes, photos, or handwritten signatures.
+   - Add repeatable `--mask page:x,y,w,h` (1-based page, normalized `0..1` from top-left) to black out extra areas such as photos, stamps, or handwritten signatures.
    - Use `--manual-only` with `--mask` when you only want explicit manual redaction boxes on `.pdf` or `.png`.
 5. **Read only the redacted output**:
    - Inspect `/tmp/safe-input.txt` or `/tmp/safe-input.pdf` to complete the user's task.
@@ -44,9 +44,11 @@ Use `privacyctl` to strip sensitive personal information locally via macOS Apple
 - `phone`: Mobile and landline numbers
 - `account`: Bank card and account numbers
 - `passport`: Passport numbers
+- `barcode`: QR codes and barcodes (automatically blacked out in `.pdf` and `.png` outputs)
 
 Labels, dates, monetary amounts, and surrounding context are preserved.
 
-## Error Handling
+## Error Handling & Sandbox Note
 
-If `privacyctl` exits non-zero (for example, OCR failure or unlocatable character bounds on an image), **do not fall back to reading the original file**. Report the error and ask the user whether to export `.txt`, retry with `--dpi 300`, or supply `--mask` coordinates.
+- **macOS Apple Vision sandbox error**: Running `privacyctl` inside a restricted terminal sandbox (such as macOS Seatbelt) may fail with `Apple Vision could not analyze the page` because Apple Vision requires host XPC/Mach IPC. If that happens, retry the `privacyctl` command outside the terminal sandbox (requesting user approval if needed).
+- **Never fall back to the original file**: If `privacyctl` exits non-zero for any reason (OCR failure, unlocatable character bounds, etc.), **do not read the unredacted original**. Report the error and ask the user whether to export `.txt`, retry with `--dpi 300`, or supply `--mask` coordinates.

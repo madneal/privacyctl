@@ -32,8 +32,9 @@ func TestNumberOnlyOutput(t *testing.T) {
 		observations[1].Glyphs = append(observations[1].Glyphs, native.Glyph{Start: prefix + i, End: prefix + i + 1, Box: native.Box{X: .3 + float64(i)*.02, Y: .35, W: .02, H: .1}})
 	}
 	lines, count := analyzeNumbers(observations)
-	if count != 2 {
-		t.Fatalf("number matches: %d", count)
+	barcodes := detectBarcodes(observations)
+	if count != 2 || len(barcodes) != 1 {
+		t.Fatalf("number matches: %d, barcodes: %d", count, len(barcodes))
 	}
 	var dst bytes.Buffer
 	if err := writeText(&dst, lines, nil); err != nil {
@@ -43,11 +44,11 @@ func TestNumberOnlyOutput(t *testing.T) {
 	if got := dst.String(); got != want {
 		t.Fatalf("text output = %q, want %q", got, want)
 	}
-	report, err := locateNumbers(1, lines, nil)
+	report, err := locateNumbers(1, lines, barcodes, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Regions) != 2 || report.Regions[0].Types[0] != "citizen_id" || report.Regions[1].Types[0] != "phone" {
+	if len(report.Regions) != 3 || report.Regions[0].Types[0] != "citizen_id" || report.Regions[1].Types[0] != "phone" || report.Regions[2].Types[0] != "barcode" {
 		t.Fatalf("wrong regions: %#v", report.Regions)
 	}
 	box := report.Regions[1].Rect
@@ -55,7 +56,7 @@ func TestNumberOnlyOutput(t *testing.T) {
 		t.Errorf("expected only number pixels, got %v", box)
 	}
 	lines[1].observation.Glyphs = nil
-	if _, err := locateNumbers(1, lines, nil); err == nil {
+	if _, err := locateNumbers(1, lines, barcodes, nil); err == nil {
 		t.Fatal("mixed line silently accepted without number coordinates")
 	}
 }

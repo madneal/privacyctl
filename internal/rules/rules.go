@@ -22,7 +22,7 @@ type field struct {
 
 const (
 	mobile   = `(?:\+?86[ -]?)?1[3-9][0-9][ -]?[0-9]{4}[ -]?[0-9]{4}`
-	landline = `(?:\(0[0-9]{2,3}\)|0[0-9]{2,3})[ -]?[1-9][0-9]{6,7}`
+	landline = `(?:\(0[1-9][0-9]{1,2}\)|0[1-9][0-9]{1,2})[ -]?[1-9][0-9]{6,7}`
 	grouped  = `(?:[0-9]{4}[ -]){2,5}[0-9]{2,4}`
 	phone    = mobile + "|" + landline
 	account  = grouped + `|[0-9]{6,30}`
@@ -41,8 +41,8 @@ var (
 // These field labels and phone shapes are adapted from Local Privacy Workbench
 // (652bb947, Apache-2.0). A label only guides the search for its value.
 var fields = []field{
-	{"credit_code", regexp.MustCompile(`(?:交款人|付款人|收款人|购方|销方|纳税人)?(?:统一)?社会信用代码|纳税人识别号`), regexp.MustCompile(`(?i)^[0-9a-z*](?:[ -]?[0-9a-z*?]){14,20}`)},
-	{"citizen_id", regexp.MustCompile(`(?i)(?:公\s*民\s*)?身\s*[份分]\s*[证證]?\s*(?:[号號]\s*[码碼]?)?|\b(?:national\s+id|identity\s+card)(?:\s+(?:no\.?|number))?\b`), regexp.MustCompile(`(?i)^[0-9*](?:[ -]?[0-9*]){9,19}[ -]?[0-9x*?]`)},
+	{"credit_code", regexp.MustCompile(`(?:交款人|付款人|收款人|购方|销方|纳税人)?(?:统一)?社会信用代码|纳税人识别号`), regexp.MustCompile(`(?i)^(?:[0-9a-z*](?:[ -]?[0-9a-z*?]){14,20}|[0-9a-z]{4,8}\*[^\s,:;，。；：]{2,12}[0-9a-zx*?]{2,6})`)},
+	{"citizen_id", regexp.MustCompile(`(?i)(?:公\s*民\s*)?身\s*[份分]\s*[证證]?\s*(?:[号號]\s*[码碼]?)?|\b(?:national\s+id|identity\s+card)(?:\s+(?:no\.?|number))?\b`), regexp.MustCompile(`(?i)^(?:[0-9*](?:[ -]?[0-9*]){9,19}[ -]?[0-9x*?]|[0-9]{4,8}\*[^\s,:;，。；：]{2,12}[0-9x*?]{2,6})`)},
 	{"phone", regexp.MustCompile(`(?i)手机(?:[号號][码碼]?)?|手機(?:號碼?)?|[电電][话話](?:[号號][码碼]?)?|座[机機]|\b(?:tel(?:ephone)?\.?|phone|mobile)(?:\s+(?:number|no\.?))?\b`), regexp.MustCompile(`^(?:` + phone + `|[1-9][0-9]{6,7})`)},
 	{"account", regexp.MustCompile(`(?i)(?:[银銀]行\s*)?(?:[卡账帳帐][号號](?:[码碼])?|[账帳帐][户戶][号號](?:[码碼])?)|[银銀]行卡|\b(?:bank\s+account|(?:credit|debit)\s+card|card\s+number)(?:\s+(?:number|no\.?))?\b`), regexp.MustCompile(`^(?:` + account + `)`)},
 	{"passport", regexp.MustCompile(`(?i)[护護]\s*照(?:\s*[号號]\s*[码碼]?)?|\bpassport(?:\s+(?:no\.?|number))?\b`), regexp.MustCompile(`(?i)^(?:[a-z]{1,2}[0-9]{6,9}|[0-9]{6,12})`)},

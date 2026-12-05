@@ -1,0 +1,14 @@
+/bin/
+.DS_Store
+.privacyctl-*
+*.pdf
+*.PDF
+*.png
+*.PNG
+*.jpg
+*.JPG
+*.jpeg
+*.JPEG
+*.txt
+
+

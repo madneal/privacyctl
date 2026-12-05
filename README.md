@@ -9,7 +9,20 @@ Local macOS CLI tool (Go + Apple Vision) for redacting sensitive values in docum
 | **Input** | `.pdf`, `.png`, `.jpg`, `.jpeg` | Standard or scanned PDFs, single-frame PNG/JPEG (password-protected PDFs and multi-frame images unsupported) |
 | **Output** | `.pdf`, `.png`, `.txt` | `.pdf`: rasterized image PDF (no text layer/metadata); `.png`: single-page only; `.txt`: redacted OCR text for LLMs |
 
-## Build
+## Install
+
+### Download Prebuilt Binary (macOS)
+
+Download the archive for your architecture (`darwin_arm64` for Apple Silicon or `darwin_amd64` for Intel) from [GitHub Releases](https://github.com/madneal/privacyctl/releases):
+
+```sh
+tar -xzf privacyctl_<version>_darwin_arm64.tar.gz
+sudo mv privacyctl_<version>_darwin_arm64/privacyctl /usr/local/bin/
+```
+
+Verify checksums against `checksums.txt` with `shasum -a 256 -c checksums.txt`.
+
+### Build from Source
 
 Requires macOS with Go 1.22+ and Xcode Command Line Tools (no third-party Go modules):
 
@@ -60,6 +73,20 @@ GO111MODULE=on CGO_ENABLED=1 go test ./...
 | `交款人统一社会信用代码：310101********1234` | `交款人统一社会信用代码：[credit_code]` |
 | `交款人 张三` | `交款人 [name]` |
 | `医保编号：G12345678` | `医保编号：[document_number]` |
+
+## AI Agent Integration
+
+`privacyctl` acts as a local privacy firewall between sensitive files on disk and cloud LLMs/agents.
+
+- **Agent Skill**: Copy [skills/privacyctl/SKILL.md](skills/privacyctl/SKILL.md) into your agent's skills directory (e.g. `~/.agents/skills/privacyctl/SKILL.md`). Agents will automatically run `privacyctl redact` locally and only read the redacted `.txt` or image-based `.pdf`/`.png`.
+- **PreToolUse Hook**: Block direct file reads on sensitive folders (such as `~/Downloads/*.pdf`) unless the file has been redacted first.
+- **MCP / Automation**: Wrap `privacyctl scan` (JSON metadata only, zero raw text) and `privacyctl redact` as local tools for desktop agents without granting general shell access.
+
+Common use cases:
+- **Medical receipts & lab reports**: Redact patient/payer names, ID/credit codes, medical insurance IDs, and outpatient numbers while keeping line items, dates, and amounts for insurance claims or expense tracking.
+- **Financial & reimbursement docs**: Strip bank accounts, card numbers, phone numbers, and tax IDs before summarizing invoices or statements.
+- **Contract review**: Mask party names, IDs, and contact info while keeping full legal clauses intact for AI review.
+- **Multimodal troubleshooting**: Flatten screenshots/PDFs with blacked-out PII and stripped metadata before sending to vision models.
 
 ## Privacy & Limits
 

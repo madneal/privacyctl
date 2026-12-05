@@ -1,0 +1,89 @@
+name: Release CLI
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and Release (macOS)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        env:
+          GO111MODULE: on
+          CGO_ENABLED: 1
+        run: go test -v ./...
+
+      - name: Build and package macOS binaries
+        env:
+          GO111MODULE: on
+          CGO_ENABLED: 1
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="dev-$(git rev-parse --short HEAD)"
+          fi
+
+          mkdir -p dist
+
+          build_arch() {
+            local goarch="$1"
+            local clang_arch="$2"
+            local stage="dist/privacyctl_${VERSION}_darwin_${goarch}"
+            local archive="dist/privacyctl_${VERSION}_darwin_${goarch}.tar.gz"
+
+            mkdir -p "${stage}"
+            GOOS=darwin GOARCH="${goarch}" \
+              CGO_CFLAGS="-arch ${clang_arch}" \
+              CGO_LDFLAGS="-arch ${clang_arch}" \
+              go build -trimpath -ldflags="-s -w" -o "${stage}/privacyctl" .
+
+            file "${stage}/privacyctl"
+            lipo -archs "${stage}/privacyctl" | grep -qx "${clang_arch}"
+
+            cp LICENSE NOTICE README.md "${stage}/"
+            tar -C dist -czf "${archive}" "privacyctl_${VERSION}_darwin_${goarch}"
+            rm -rf "${stage}"
+          }
+
+          build_arch arm64 arm64
+          build_arch amd64 x86_64
+
+          (cd dist && shasum -a 256 *.tar.gz > checksums.txt)
+          cat dist/checksums.txt
+
+      - name: Upload workflow artifacts
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: privacyctl-macos-dist
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/*.tar.gz \
+            dist/checksums.txt \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

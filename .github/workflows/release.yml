@@ -59,7 +59,7 @@ jobs:
             file "${stage}/privacyctl"
             lipo -archs "${stage}/privacyctl" | grep -qx "${clang_arch}"
 
-            cp LICENSE NOTICE README.md "${stage}/"
+            cp LICENSE NOTICE README.md skills/privacyctl/SKILL.md "${stage}/"
             tar -C dist -czf "${archive}" "privacyctl_${VERSION}_darwin_${goarch}"
             rm -rf "${stage}"
           }
@@ -87,3 +87,66 @@ jobs:
             dist/checksums.txt \
             --title "${GITHUB_REF_NAME}" \
             --generate-notes
+
+      - name: Update Homebrew Tap
+        if: github.ref_type == 'tag'
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -z "${HOMEBREW_TAP_TOKEN}" ]]; then
+            echo "HOMEBREW_TAP_TOKEN not set; skipping Homebrew tap update."
+            exit 0
+          fi
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          ARM64_SHA="$(awk '/darwin_arm64\.tar\.gz$/ {print $1}' dist/checksums.txt)"
+          AMD64_SHA="$(awk '/darwin_amd64\.tar\.gz$/ {print $1}' dist/checksums.txt)"
+
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/madneal/homebrew-tap.git" tap
+          mkdir -p tap/Formula
+          cat > tap/Formula/privacyctl.rb <<EOF
+          class Privacyctl < Formula
+            desc "Local macOS CLI tool for redacting sensitive fields in PDFs and images"
+            homepage "https://github.com/madneal/privacyctl"
+            version "${VERSION}"
+            license "Apache-2.0"
+
+            depends_on :macos
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/madneal/privacyctl/releases/download/v#{version}/privacyctl_v#{version}_darwin_arm64.tar.gz"
+                sha256 "${ARM64_SHA}"
+              else
+                url "https://github.com/madneal/privacyctl/releases/download/v#{version}/privacyctl_v#{version}_darwin_amd64.tar.gz"
+                sha256 "${AMD64_SHA}"
+              end
+            end
+
+            def install
+              bin.install "privacyctl"
+              pkgshare.install "SKILL.md"
+            end
+
+            def caveats
+              <<~EOS
+                To enable the bundled AI agent skill:
+                  mkdir -p ~/.agents/skills/privacyctl
+                  ln -sf #{opt_pkgshare}/SKILL.md ~/.agents/skills/privacyctl/SKILL.md
+              EOS
+            end
+
+            test do
+              assert_match "privacyctl", shell_output("#{bin}/privacyctl --help")
+            end
+          end
+          EOF
+
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/privacyctl.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "privacyctl ${VERSION}"
+            git push origin HEAD
+          fi

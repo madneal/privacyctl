@@ -13,7 +13,7 @@ Use `privacyctl` to strip sensitive personal information locally via macOS Apple
 
 ## Workflow
 
-1. **Locate the CLI**: Use `privacyctl` if installed in `PATH`, or `./bin/privacyctl` inside the repository.
+1. **Locate the CLI**: Use `privacyctl` if installed in `PATH` (install via `brew install madneal/tap/privacyctl`), or `./bin/privacyctl` inside the repository.
 2. **Choose the output format**:
    - Use `.txt` for text extraction, summarization, expense tracking, or contract review (fastest, smallest context).
    - Use `.pdf` (multi-page or single-page) or `.png` (single-page only) when visual layout or multimodal inspection is required. Output PDFs are rasterized from redacted pixels with original text layers and metadata removed.

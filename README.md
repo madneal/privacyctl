@@ -11,6 +11,12 @@ Local macOS CLI tool (Go + Apple Vision) for redacting sensitive values in docum
 
 ## Install
 
+### Homebrew (Recommended)
+
+```sh
+brew install madneal/tap/privacyctl
+```
+
 ### Download Prebuilt Binary (macOS)
 
 Download the archive for your architecture (`darwin_arm64` for Apple Silicon or `darwin_amd64` for Intel) from [GitHub Releases](https://github.com/madneal/privacyctl/releases):
@@ -78,7 +84,12 @@ GO111MODULE=on CGO_ENABLED=1 go test ./...
 
 `privacyctl` acts as a local privacy firewall between sensitive files on disk and cloud LLMs/agents.
 
-- **Agent Skill**: Copy [skills/privacyctl/SKILL.md](skills/privacyctl/SKILL.md) into your agent's skills directory (e.g. `~/.agents/skills/privacyctl/SKILL.md`). Agents will automatically run `privacyctl redact` locally and only read the redacted `.txt` or image-based `.pdf`/`.png`.
+- **Agent Skill**: The Homebrew package bundles [skills/privacyctl/SKILL.md](skills/privacyctl/SKILL.md) under `$(brew --prefix privacyctl)/share/privacyctl/SKILL.md`. Link it into your agent's skills directory:
+  ```sh
+  mkdir -p ~/.agents/skills/privacyctl
+  ln -sf "$(brew --prefix privacyctl)/share/privacyctl/SKILL.md" ~/.agents/skills/privacyctl/SKILL.md
+  ```
+  (Or copy `skills/privacyctl/SKILL.md` directly from this repository.) Agents will automatically run `privacyctl redact` locally and only read the redacted `.txt` or image-based `.pdf`/`.png`.
 - **PreToolUse Hook**: Block direct file reads on sensitive folders (such as `~/Downloads/*.pdf`) unless the file has been redacted first.
 - **MCP / Automation**: Wrap `privacyctl scan` (JSON metadata only, zero raw text) and `privacyctl redact` as local tools for desktop agents without granting general shell access.
 

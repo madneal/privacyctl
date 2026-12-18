@@ -66,8 +66,11 @@ GO111MODULE=on CGO_ENABLED=1 go test ./...
 
 - `citizen_id`: Chinese resident ID numbers (including trailing `X` and `*`-masked values)
 - `credit_code`: Unified social credit codes and taxpayer IDs
-- `name`: Labeled personal names (e.g. `姓名`, `交款人`, `患者姓名`, `复核人`, `收款人`, `Name`)
-- `document_number`: Medical/social insurance IDs, outpatient/inpatient/record IDs, driver's license, member, and customer IDs
+- `name`: Labeled personal names (e.g. `姓名`, `交款人`, `患者姓名`, `复核人`, `收款人`, contract party roles like `甲方（出租方）`/`乙方`/`委托人`/`经办人`, `Name`)
+- `address`: Labeled addresses (e.g. `住址`, `家庭住址`, `联系地址`, `收货地址`, `Address`; excludes IP/email/web URLs)
+- `document_number`: Medical/social insurance IDs, outpatient/inpatient/exam/record IDs, Hong Kong/Macau/Taiwan travel permits, policy numbers, vehicle VINs, driver's license, member, and customer IDs
+- `social_account`: Labeled WeChat IDs and QQ numbers
+- `plate`: Mainland China license plates (standard and 8-char EV plates)
 - `phone`: Mobile and landline numbers
 - `account`: Bank card and account numbers
 - `passport`: Passport numbers
